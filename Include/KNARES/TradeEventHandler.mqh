@@ -8,7 +8,6 @@
 #include "MarketData.mqh"
 #include "FeatureEngine.mqh"
 #include "RegimeClassifier.mqh"
-#include "NeuralBridge.mqh"
 #include "TradeTracking.mqh"
 #include "RiskEngine.mqh"
 #include "Metrics.mqh"
@@ -95,15 +94,8 @@ void HandleDealAddition(const MqlTradeTransaction &trans)
             EvaluateEngineGuard(idx);
          }
 
-         // Online AI Learning: train ด้วย label ที่ถูกต้อง (pnl รวม commission+swap) เฝียงตอนปิดออเดอร์เท่านั้น
-         if(ComputeFeatures(trans.symbol, snap))
-         {
-            int train_label = (pnl > 0) ? 1 : 0;
-            // ดึงข้อมูล SMC จาก Trade Tracking ที่บันทึกไว้ตอนเปิดไม้มาใช้
-            SignalPack train_signal;
-            GetPositionSMC(pos_id, train_signal);
-            NeuralBridgeTrain(snap, train_signal, train_label);
-         }
+         // เติมฟีเจอร์ตลาดลงใน snap (ExportFeatures ด้านล่างใช้ต่อ)
+         ComputeFeatures(trans.symbol, snap);
 
          // วิเคราะห์และจัดหมวดหมู่สาเหตุการปิด
          long deal_reason = HistoryDealGetInteger(trans.deal, DEAL_REASON);

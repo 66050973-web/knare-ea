@@ -92,7 +92,7 @@ void BindPositionSMC(const ulong pos_id, const SignalPack &signal)
 }
 
 /**
- * GetPositionSMC: ดึงข้อมูล SMC ที่ผูกไว้กับไม้เทรด เพื่อนำไปใช้ Train AI ตอนปิดออเดอร์
+ * GetPositionSMC: ดึงข้อมูล SMC ที่ผูกไว้กับไม้เทรด (ปัจจุบันไม่มีผู้เรียกใช้หลังถอด NeuralBridge)
  */
 void GetPositionSMC(const ulong pos_id, SignalPack &out_signal)
 {

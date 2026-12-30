@@ -13,6 +13,13 @@
  * โหมดการคำนวณขนาดการเทรด (Lot Size Calculation Mode)
  * ใช้สำหรับเลือกว่าจะใช้ขนาดลอตคงที่หรือคำนวณตามความเสี่ยง
  */
+enum ENUM_ML_MODE
+{
+   ML_MODE_OFF  = 0,  // Off: ไม่ใช้ ML (SMC + กฎล้วน)
+   ML_MODE_GATE = 1,  // Gate: ข้ามสัญญาณที่ P(win) ต่ำกว่า MetaMinProb
+   ML_MODE_SIZE = 2   // Size: เปิดทุกไม้ แต่ปรับขนาดลอตตาม P(win)
+};
+
 enum ENUM_LOT_MODE
 {
    LOT_FIXED = 0,     // ใช้ขนาดลอตคงที่ตามที่ผู้ใช้ระบุในตั้งค่า
@@ -143,7 +150,7 @@ struct SignalPack
    string reason;          // เหตุผลประกอบการตัดสินใจของสัญญาณ
 
    // --- SMC Integration Fields ---
-   // ใช้เป็น input tensor ให้ ONNX (input[4]–[7]) และ NeuralBridge (TRN/INF message)
+   // ใช้เป็นฟีเจอร์ของโมเดล Meta-label (MetaModel.mqh) และไฟล์ส่งออก (FeatureExport.mqh)
    // ต้อง populate จาก SMCContext ก่อน ResolveSignals() เสมอ
    double smc_bias;         // ทิศทาง SMC หลัก: BEARISH=-1, NEUTRAL=0, BULLISH=1 (จาก ENUM_SMC_BIAS)
    double smc_zone;         // โซนราคาปัจจุบัน: UNKNOWN=0, DISCOUNT=1, EQUILIBRIUM=2, PREMIUM=3

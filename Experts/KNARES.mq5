@@ -32,7 +32,7 @@
 #include <KNARES/SignalTrend.mqh>      // กลยุทธ์การเทรดตามแนวโน้ม
 #include <KNARES/SignalBreakout.mqh>   // กลยุทธ์การเทรดเมื่อราคาทะลุแนวรับแนวต้าน
 #include <KNARES/SignalMeanReversion.mqh> // กลยุทธ์การเทรดแบบสวนกลับหาค่าเฉลี่ย
-#include <KNARES/EnsembleScorer.mqh>   // ระบบรวมคะแนนจากหลายกลยุทธ์และใช้ AI
+#include <KNARES/EnsembleScorer.mqh>   // ระบบรวมคะแนนจากหลายกลยุทธ์ (คะแนนจากกฎ)
 #include <KNARES/RiskEngine.mqh>       // ตัวคำนวณขนาดลอตและความเสี่ยงต่อไม้
 #include <KNARES/PortfolioGovernor.mqh> // ตัวควบคุมความเสี่ยงรวมระดับพอร์ต
 #include <KNARES/ExecutionEngine.mqh>   // ระบบส่งคำสั่งเทรดเข้าสู่ตลาดจริง
@@ -41,7 +41,6 @@
 #include <KNARES/TradeJournal.mqh>     // ระบบบันทึกประวัติการเทรดลงไฟล์
 #include <KNARES/Utils.mqh>            // ฟังก์ชันอรรถประโยชน์ทั่วไป
 #include <KNARES/Visualization.mqh>    // ระบบการวาดภาพและกราฟิกบนหน้าจอ
-#include <KNARES/OnnxOverlay.mqh>      // ระบบเชื่อมต่อโมดูล AI (ONNX)
 #include <KNARES/MetaModel.mqh>         // ตัวกรองสัญญาณด้วยโมเดล ML (Meta-label)
 #include <KNARES/FeatureExport.mqh>    // ระบบส่งออกข้อมูลเพื่อใช้สอน AI
 #include <KNARES/NewsFilter.mqh>       // ตัวกรองข่าวสารเศรษฐกิจ
@@ -482,6 +481,15 @@ void RunTradingCycleImpl(string symbol)
       g_pipeline_final = "BLOCK_RISK"; return;
    }
    
+   // โหมด ML = Size: ปรับลอตตาม P(win) ก่อนตรวจ Limit Gate เพื่อให้เพดานความเสี่ยงเห็นลอตจริง
+   double meta_prob = -1.0;
+   if(MLMode == ML_MODE_SIZE)
+   {
+      double ml_lots = MLSizeOrder(final_signal, risk.lots, meta_prob);
+      risk.risk_money *= ml_lots / risk.lots;
+      risk.lots = ml_lots;
+   }
+
    g_last_risk_money = risk.risk_money;
 
    // การควบคุมการสะสมไม้ (Scale-in Check)
@@ -538,7 +546,8 @@ void RunTradingCycleImpl(string symbol)
                            risk.lots, EnumToString(regime)));
       
       // ส่งคำสั่งพร้อมระบบลองใหม่หากผิดพลาดหน้างานเล็กน้อย
-      double meta_prob = -1.0;
+      if(MLMode == ML_MODE_SIZE)
+         LogInfo(StringFormat("MLSize[%s]: p=%.4f weight=%.3f lots=%.2f", symbol, meta_prob, MLSizeWeight(meta_prob), risk.lots));
       if(!MetaGatePass(final_signal, meta_prob)) {
          LogNoTradeReasonPerBar(symbol, MainTF, StringFormat("meta_filter(p=%.3f<%.2f)", meta_prob, MetaMinProb));
          g_pipeline_final = "META_BLOCK";
@@ -622,9 +631,7 @@ int OnInit()
    }
    if(!MarketDataInit()) return INIT_FAILED;      // เริ่มต้นระบบข้อมูลตลาด
    if(!FeatureEngineInit()) return INIT_FAILED;   // เริ่มต้นระบบอินดิเคเตอร์
-   if(!OnnxOverlayInit()) return INIT_FAILED;     // เริ่มต้นระบบ AI (ONNX)
-   MetaModelInit();                               // โหลดโมเดล Meta-label (เมื่อเปิด EnableMetaGate)
-   if(!NeuralBridgeInit()) return INIT_FAILED;    // เริ่มต้นระบบ Neural Network ภายนอก
+   MetaModelInit();                               // โหลดโมเดล ML (Meta-label) เฉพาะเมื่อ MLMode ไม่ใช่ Off
    if(!NewsFilterInit()) return INIT_FAILED;      // เริ่มต้นระบบกรองข่าว
    
    // โหลดแบบจำลองพยากรณ์สภาวะตลาดขั้นสูง (Apex HMM)
@@ -725,8 +732,6 @@ void OnDeinit(const int reason)
    ClearDashboard(); // ลบหน้าต่าง Dashboard ออกจากหน้าจอ
    
    // คืนทรัพยากรทุกโมดูล
-   NeuralBridgeDeinit();
-   OnnxOverlayDeinit();
    MetaModelDeinit();
    FeatureEngineDeinit();
    MarketDataDeinit();

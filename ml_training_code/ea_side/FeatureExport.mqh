@@ -62,7 +62,7 @@ string SampleNum(const double v, const int digits = 6)
 
 /**
  * SampleExportEntry: เรียกทันทีหลังส่งคำสั่งเปิดออเดอร์สำเร็จ
- * บันทึกฟีเจอร์ ณ จุดเข้า รวมฟีเจอร์ 8 ตัวที่ ONNX รับ (ADX, RSI, ATR*1000/ask, EMA diff, SMC x4)
+ * บันทึกฟีเจอร์ ณ จุดเข้า (ADX, RSI, ATR*1000/ask, EMA diff, SMC x4 ฯลฯ)
  * และฟีเจอร์สัมพัทธ์เพิ่มเติม เพื่อไม่ให้โมเดลเพี้ยนเมื่อระดับราคาทองเปลี่ยน
  */
 void SampleExportEntry(const ulong pos_id, const SignalPack &signal, const RiskDecision &risk, const double fill_price)

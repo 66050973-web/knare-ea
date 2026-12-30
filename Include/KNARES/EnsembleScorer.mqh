@@ -6,70 +6,21 @@
 #include "Config.mqh"
 #include "Logger.mqh"
 
-#include "OnnxOverlay.mqh"
-#include "NeuralBridge.mqh"
-
 //+------------------------------------------------------------------+
 //| Ensemble Scorer - ระบบให้คะแนนถ่วงน้ำหนักและตัดสินใจขั้นสุดท้าย         |
-//| ทำหน้าที่รวบรวมสัญญาณจากหลาย Engine และใช้ AI ในการตัดสินใจเข้าเทรด    |
+//| ทำหน้าที่รวบรวมสัญญาณจากหลาย Engine และถ่วงน้ำหนักด้วยคะแนนของกฎ    |
 //+------------------------------------------------------------------+
 
 /**
- * PredictSignalQuality: ฟังก์ชันสำหรับประเมินคุณภาพของสัญญาณเทรดด้วย AI
- * อธิบายกระบวนการ:
- * 1. ตรวจสอบระบบ Neural Bridge (Online Learning):
- *    - ถ้าเปิดใช้งาน จะส่งข้อมูล Snapshot + SMC fields ไปให้ AI ที่เรียนรู้แบบ Real-time วิเคราะห์
- *    - หากสำเร็จ (คืนค่า >= 0) จะใช้ค่าความเชื่อมั่นนั้นทันที
- * 2. กรณีสำรอง (Fallback) ไปที่ ONNX (Static Model):
- *    - ถ้า Neural Bridge ทำงานไม่ได้ จะใช้ Model AI ที่ถูกเทรนมาล่วงหน้า (Pre-trained)
- *    - Input 8 ค่า: [0]ADX, [1]RSI, [2]ATR%, [3]EMA_diff, [4]smc_bias, [5]smc_zone, [6]smc_buy_quality, [7]smc_sell_quality
- *    - รันการทำนายเพื่อหาค่า Probability ของความสำเร็จ
- * 3. กรณี AI ขัดข้องทั้งคู่:
- *    - คืนค่ากลาง 0.5 (Neutral) เพื่อไม่เสริมน้ำหนักสัญญาณเกินจริง การตัดสินใจไปใช้ rule-based score เป็นหลัก
+ * RuleConfidence: ค่าความมั่นใจของสัญญาณ มาจากคะแนนของกฎ (rule-based) เท่านั้น ไม่ใช่ ML
+ * เดิมจุดนี้เรียก NeuralBridge / KNARES_Model.onnx ซึ่งปิดถาวรในโค้ดและไม่เคยฝึก จึงถอดออก
+ * ค่าที่คืนเท่ากับเส้นทางเดิมเมื่อ AI ปิด โมเดล ML ตัวเดียวของระบบอยู่ที่ MetaModel.mqh
  */
-double PredictSignalQuality(const MarketSnapshot &features, const SignalPack &signal)
+double RuleConfidence(const SignalPack &signal)
 {
-   // 1. ลองใช้ระบบ Online Learning (Neural Bridge) ที่เรียนรู้จากพฤติกรรมตลาดล่าสุด
-   if(EnableNeuralBridge)
-   {
-      double prob = NeuralBridgeInfer(features, signal);
-      if(prob >= 0) return prob;
-      LogWarning("NeuralBridge inference failed. Falling back to Local ONNX.");
-   }
-
-   // 2. ถ้า Neural Bridge ไม่พร้อม ให้สลับมาใช้ไฟล์โมเดล AI (.onnx) ในเครื่อง
-   if(EnableOnnxOverlay && onnx_handle != INVALID_HANDLE)
-   {
-      // จัดเตรียมข้อมูลทางเทคนิค (Features) 8 ตัว เพื่อป้อนเข้าสู่ Model
-      float input_data[8];
-      // --- Technical Features (เดิม) ---
-      input_data[0] = (float)features.adx;
-      input_data[1] = (float)features.rsi;
-      input_data[2] = (float)(features.ask > 0 ? (features.atr / features.ask * 1000.0) : 0);
-      input_data[3] = (float)(features.ema_fast - features.ema_slow);
-      // --- SMC Features (ใหม่) --- ดึงจาก SignalPack ที่ถูก populate จาก SMCContext แล้ว
-      input_data[4] = (float)signal.smc_bias;         // BEARISH=-1, NEUTRAL=0, BULLISH=1
-      input_data[5] = (float)signal.smc_zone;         // UNKNOWN=0, DISCOUNT=1, EQUILIBRIUM=2, PREMIUM=3
-      input_data[6] = (float)signal.smc_buy_quality;  // 0.0 – 1.0
-      input_data[7] = (float)signal.smc_sell_quality; // 0.0 – 1.0
-
-      float output_data[1];
-      // รันการประมวลผลผ่าน ONNX Runtime
-      if(OnnxRun(onnx_handle, ONNX_NO_CONVERSION, input_data, output_data))
-      {
-         double prob = (double)output_data[0];
-         // ควบคุมค่าให้อยู่ในช่วง 0.0 - 1.0
-         return MathMax(0.0, MathMin(1.0, prob));
-      }
-   }
-
-   // 3. AI ปิดหรือใช้ไม่ได้: ใช้คะแนน rule-based ของ Engine เป็นค่าความมั่นใจ เพื่อให้ rule-based ตัดสินใจได้เอง
    // (ค่ากลาง 0.5 ต่ำกว่า MinEntryConfidence ทำให้ไม่มีสัญญาณไหนผ่านเลย)
    if(UseRuleScoreWhenAIOff)
       return MathMax(0.0, MathMin(1.0, signal.score));
-
-   if(EnableNeuralBridge || EnableOnnxOverlay)
-      LogWarning("PredictSignalQuality: All AI paths failed. Returning neutral confidence 0.5.");
    return 0.5;
 }
 
@@ -81,10 +32,9 @@ double PredictSignalQuality(const MarketSnapshot &features, const SignalPack &si
  *    - ถ้าใช่ จะบวกคะแนนพิเศษ (Bonus) เพื่อเพิ่มน้ำหนักให้สัญญาณนั้น
  * 2. การคำนวณน้ำหนัก (Weighting Process):
  *    - วนลูปทุกสัญญาณที่ได้รับมา
- *    - เรียกใช้ PredictSignalQuality เพื่อหาค่าความมั่นใจจาก AI (Confidence)
- *    - กรองสัญญาณทิ้งหาก AI มั่นใจน้อยกว่าเกณฑ์ (AI Confidence Filter)
+ *    - เรียกใช้ RuleConfidence เพื่อหาค่าความมั่นใจจากคะแนนของกฎ (Confidence)
  *    - กรองสัญญาณตามสภาวะตลาด (Smart Filtering) เช่น Volume ต่ำ หรือ ATR ต่ำผิดปกติ
- *    - คำนวณน้ำหนักรวม: Weight = Score (จาก Engine) * Confidence (จาก AI)
+ *    - คำนวณน้ำหนักรวม: Weight = Score * Confidence โดยทั้งคู่มาจากคะแนนของกฎ (เท่ากับ Score ยกกำลังสอง)
  * 3. การจัดการความขัดแย้ง (Conflict Resolution):
  *    - หากมีสัญญาณทั้ง Buy และ Sell พร้อมกัน จะต้องเปรียบเทียบน้ำหนัก
  *    - เลือกฝั่งที่ชนะขาดลอย (Dominant Majority) โดยใช้อัตราส่วน 1.5 เท่าขึ้นไป
@@ -129,14 +79,14 @@ ENUM_SIGNAL_DIRECTION ResolveSignals(SignalPack &signals[], const MarketSnapshot
       }
    }
 
-   // --- ขั้นตอนที่ 2: วิเคราะห์คุณภาพและคำนวณน้ำหนักโดย AI ---
+   // --- ขั้นตอนที่ 2: วิเคราะห์คุณภาพและคำนวณน้ำหนักจากคะแนนของกฎ ---
    for(int i=0; i<signal_count; i++)
    {
-      // ให้ AI ประเมินความน่าจะเป็นของความสำเร็จ
-      double confidence = PredictSignalQuality(features, signals[i]);
+      // ค่าความมั่นใจจากคะแนนของกฎ (ไม่ใช่ ML)
+      double confidence = RuleConfidence(signals[i]);
       if(!MathIsValidNumber(confidence))
       {
-         LogWarning("AI confidence invalid. Fallback to 0.");
+         LogWarning("Rule confidence invalid. Fallback to 0.");
          confidence = 0.0;
       }
       confidence = MathMax(0.0, MathMin(1.0, confidence));
@@ -144,14 +94,6 @@ ENUM_SIGNAL_DIRECTION ResolveSignals(SignalPack &signals[], const MarketSnapshot
       
       // เก็บค่าความมั่นใจล่าสุดไว้แสดงบน Dashboard
       if(signals[i].symbol == _Symbol) last_ai_confidence = confidence;
-
-      // กรองสัญญาณที่ AI มองว่ามีความเสี่ยงสูง (Confidence ไม่ถึงเกณฑ์)
-      if(EnableOnnxOverlay && confidence < AIConfidenceThreshold)
-      {
-         LogInfo(StringFormat("AI blocked %s: Confidence Gap %.2f (%.2f < %.2f)", signals[i].engine_name, AIConfidenceThreshold - confidence, confidence, AIConfidenceThreshold));
-         signals[i].direction = SIGNAL_NONE;
-         continue;
-      }
 
       double score = signals[i].score;
       
@@ -170,7 +112,7 @@ ENUM_SIGNAL_DIRECTION ResolveSignals(SignalPack &signals[], const MarketSnapshot
          signals[i].direction = SIGNAL_NONE; continue;
       }
 
-      // คำนวณน้ำหนักสุทธิ: คะแนนกลยุทธ์ x ความมั่นใจ AI
+      // คำนวณน้ำหนักสุทธิ: คะแนนกลยุทธ์ x ความมั่นใจจากกฎ
       double weight = score * confidence; 
       
       if(signals[i].direction == SIGNAL_BUY)  buy_weight += weight;

@@ -53,10 +53,21 @@ Python 3.11.3, scikit-learn 1.6.1, numpy 2.4.4, pandas 2.3.3, torch 2.11.0 (ใ�
 - ช่วง OOS ถูกใช้ประเมินหลายครั้ง (มีบันทึกใน `ml_data/ML_RESULTS_SUMMARY.md`)
 - ป้ายเป็นแบบ Meta-label (`R > 0` ของไม้จริง) ไม่ใช่ Triple Barrier
 - ฝึกแบบ Offline และตรึงน้ำหนัก ไม่ใช่ Online Learning
-- gate ไม่ช่วยกำไร OOS จึงปิดไว้ (`EnableMetaGate = false`)
+- gate ไม่ช่วยกำไร OOS จึงปิดไว้ (`MLMode = Off`; เดิมชื่อ `EnableMetaGate = false`)
 - `ml_wf3.py` อ่านข้อมูลราคา M5 จาก `%APPDATA%\MetaQuotes\Terminal\Common\Files\gs_xau_m5_full.csv` ซึ่งไม่ได้รวมไว้ในโฟลเดอร์นี้
 
 ## ฝึกซ้ำบนชุด M15 สุดท้าย (6 พ.ย. 2569)
 - ข้อมูล: `ml_data/*_m15dev|m15val|m15oos.csv` (ส่งออกจาก EA ชุดสุดท้าย M15) สคริปต์ `scripts/ml_final_m15.py` ผลสรุปที่ `ml_data/ML_RESULTS_M15.md`
 - ผล: AUC ช่วงตรวจสอบ 0.521, ช่วงนอกตัวอย่าง 0.508 (ใกล้เดาสุ่ม) ตัวกรองที่ 0.45 ลดกำไรสุทธิ OOS จาก 1,470 เหลือ 315 ดอลลาร์
 - ไม่ได้นำโมเดลนี้ไปฝังใน EA (ไฟล์ `KNARES_Meta_M15.onnx` อยู่ใน ml_data เท่านั้น)
+
+## การประเมิน SMC + ML รอบล่าสุด
+อ่านผลที่ `docs/ML_EVALUATION_TH.md` และแผนที่ commit ก่อนดูผลที่ `docs/ML_EVAL_PLAN_TH.md`
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `scripts/smc_ml_eval.py select` | purged walk-forward ก่อน 2024-09-18 → `ml_data/eval/frozen_config.json`, `walkforward_results.json` |
+| `scripts/smc_ml_eval.py oos` | OOS ครั้งเดียว → `ml_data/eval/oos_results.json` (มีไฟล์แล้วจะไม่ยอมรัน) |
+| `scripts/size_mode_wf.py` | ส่วนเสริม: โหมด Size ด้วยโมเดลที่ฝังใน EA (ก่อน 2024-09-18 เท่านั้น) |
+| `scripts/check_onnx_models.py` | ตรวจ ONNX เทียบ scikit-learn และตรวจ `KNARES_Model.onnx` ว่าเคยฝึกหรือไม่ |
+| `scripts/test_mql_sizing.py` | เทียบสูตรปรับลอตใน `MetaModel.mqh` กับ Python ผ่าน g++ (ไม่ใช่การ compile MQL5) |
