@@ -114,7 +114,7 @@ KNARES MT5 ไม่ใช่เพียง Expert Advisor ธรรมดา �
 │       ├── EngineController.mqh   # ควบคุมเปิด/ปิดกลยุทธ์ย่อย
 │       ├── SignalRescue.mqh       # ระบบกู้คืนสัญญาณคุณภาพดี
 │       ├── ReasonLogger.mqh       # บันทึกเหตุผลการไม่เทรด
-│       ├── ApexAnalytics.mqh      # วิเคราะห์ Stat-Arb & HMM
+│       ├── ApexAnalytics.mqh      # วิเคราะห์ Stat-Arb
 │       └── ... (และโมดูลย่อยอื่นๆ สำหรับ Trade Event, Metric, Dashboard)
 ```
 

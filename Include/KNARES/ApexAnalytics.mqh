@@ -8,7 +8,6 @@
 #include "Logger.mqh"
 #include "MarketData.mqh"
 #include "StatArbEngine.mqh"
-#include "RegimeForecaster.mqh"
 #include "RiskEngine.mqh"
 #include "ExecutionEngine.mqh"
 #include "TradeTracking.mqh"
@@ -62,87 +61,4 @@ void RunStatArbApexCycle(const string symbol, bool is_new_bar, const MarketSnaps
          }
       }
    }
-}
-
-// TR/close ของแท่ง shift (ใช้เป็นฐานความผันผวนระยะยาวของ HMM)
-double HMMTRClose(const string symbol, int shift)
-{
-   double hi = iHigh(symbol, MainTF, shift), lo = iLow(symbol, MainTF, shift), pc = iClose(symbol, MainTF, shift + 1);
-   double cl = iClose(symbol, MainTF, shift);
-   if(cl <= 0) return 0;
-   return MathMax(hi - lo, MathMax(MathAbs(hi - pc), MathAbs(lo - pc))) / cl;
-}
-
-/**
- * EvaluateHMMApexRisk: วิเคราะห์การพยากรณ์ราคา (HMM Inference) เพื่อคัดกรองความเสี่ยง
- * ใช้โมเดล Hidden Markov Model เพื่อประเมินความน่าจะเป็นที่ตลาดจะเปลี่ยนสภาวะ (Regime Shift)
- * 
- * @param symbol สัญลักษณ์ที่ต้องการตรวจสอบ
- * @param snapshot ข้อมูลตลาดปัจจุบัน
- * @return true หากผ่านการตรวจสอบความปลอดภัย, false หากตรวจพบความเสี่ยงเปลี่ยนสภาวะสูง
- */
-bool EvaluateHMMApexRisk(const string symbol, const MarketSnapshot &snapshot)
-{
-   // ตัวกรองปิดอยู่ หรือไม่มีไฟล์พารามิเตอร์ที่ฝึกแล้ว -> ไม่กรอง (ดู LoadApexHMM)
-   if(!UseHMMFilter || !g_hmm_loaded) return true;
-
-   // คำนวณครั้งเดียวต่อแท่งเทียนที่ปิดแล้ว ให้ตรงกับ Features ตอนฝึก (scripts/train_hmm.py)
-   static datetime s_bar_time = 0;
-   static bool     s_pass     = true;
-   static double   s_trc_sum  = 0;      // ผลรวม TR/close ของ HMM_REL_BARS แท่งล่าสุด (แท่งปิด)
-   static datetime s_sum_bar  = 0;      // เวลาแท่ง [1] ที่ผลรวมนี้ถูกคำนวณถึง
-   datetime bar_time = iTime(symbol, MainTF, 0);
-   if(bar_time == s_bar_time) return s_pass;
-   s_bar_time = bar_time;
-
-   const int HMM_REL_BARS = 2000;
-   if(iBars(symbol, MainTF) < HMM_REL_BARS + ATRPeriod + 5) { s_pass = true; return s_pass; }
-
-   // ผลรวม TR/close แบบเลื่อนต่อแท่ง (ถ้าข้ามแท่งให้คำนวณใหม่ทั้งหมด)
-   if(s_sum_bar != 0 && iBarShift(symbol, MainTF, s_sum_bar, true) == 2)
-      s_trc_sum += HMMTRClose(symbol, 1) - HMMTRClose(symbol, HMM_REL_BARS + 1);
-   else
-   {
-      s_trc_sum = 0;
-      for(int k = 1; k <= HMM_REL_BARS; k++) s_trc_sum += HMMTRClose(symbol, k);
-   }
-   s_sum_bar = iTime(symbol, MainTF, 1);
-
-   double c1 = iClose(symbol, MainTF, 1);
-   double c2 = iClose(symbol, MainTF, 2);
-   if(c1 <= 0 || c2 <= 0) { s_pass = true; return s_pass; }
-
-   // ATR% = SMA(TR, ATRPeriod) / close[1]
-   double tr_sum = 0;
-   for(int k = 1; k <= ATRPeriod; k++)
-   {
-      double hi = iHigh(symbol, MainTF, k), lo = iLow(symbol, MainTF, k), pc = iClose(symbol, MainTF, k + 1);
-      tr_sum += MathMax(hi - lo, MathMax(MathAbs(hi - pc), MathAbs(lo - pc)));
-   }
-   double atr_pct = (tr_sum / ATRPeriod) / c1;
-   double base    = s_trc_sum / HMM_REL_BARS;
-   if(atr_pct <= 0 || base <= 0) { s_pass = true; return s_pass; }
-
-   // Feature 1: log return หน่วย ATR ; Feature 2: ความผันผวนสัมพัทธ์ = ATR% / ค่าเฉลี่ยระยะยาว
-   // (แบบสัมพัทธ์ทำให้ไม่ขึ้นกับระดับราคา/ความผันผวนของยุคที่ฝึก)
-   double log_ret = MathLog(c1 / c2) / atr_pct;
-   double vol_rel = atr_pct / base;
-
-   // 2. ระบุสภาวะตลาดปัจจุบัน (Market State) ด้วย HMM (0=ผันผวนต่ำ ... 2=ผันผวนสูง)
-   int hmm_state = IdentifyCurrentState(log_ret, vol_rel);
-
-   // 3. ค่าความเสี่ยงที่ตลาดจะอยู่/เปลี่ยนไปสู่สภาวะผันผวนสูง (Regime Shift Risk)
-   double shift_risk = GetRegimeShiftRisk(hmm_state);
-   GlobalVariableSet("KNARES_HMM_RISK", shift_risk);   // ให้ Dashboard แสดงผล
-
-   // 4. ตรวจสอบเกณฑ์ความเสี่ยง (HMM Transition Risk) หากสูงเกินไปจะระงับการเข้าเทรด
-   s_pass = (shift_risk <= HMMShiftRiskBlockThreshold);
-   if(s_pass && shift_risk > G_HMM_RISK_TOLERANCE)
-      LogNoTradeReasonPerBar(symbol, MainTF, StringFormat("hmm_risk_elevated(%.2f>%.2f)", shift_risk, G_HMM_RISK_TOLERANCE)); // เตือนเท่านั้น ยังไม่บล็อก
-   if(!s_pass)
-   {
-      LogNoTradeReasonPerBar(symbol, MainTF, "hmm_shift_risk");
-      LogWarning(StringFormat("HMM Apex Alert: state=%d transition risk %.2f > %.2f. Blocking entry.", hmm_state, shift_risk, HMMShiftRiskBlockThreshold));
-   }
-   return s_pass;
 }

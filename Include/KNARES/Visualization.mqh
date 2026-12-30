@@ -177,11 +177,6 @@ void UpdateDashboard(ENUM_REGIME_TYPE regime, bool news_active, bool kill_switch
       UXCreateLabel("LBL_AN_V", StringFormat("%.2f Z | %.1f%% ATR", snap.zscore, snap.atr_percentile), start_x + card_w - 15, cur_y, ANCHOR_RIGHT_UPPER, 8, UX_TEXT());
 
       cur_y += 18;
-      UXCreateLabel("LBL_HMM_L", "HMM Regime Shift Risk:", start_x + 15, cur_y, ANCHOR_LEFT_UPPER, 8, UX_TEXT());
-      double hmm = GlobalVariableCheck("KNARES_HMM_RISK") ? GlobalVariableGet("KNARES_HMM_RISK") : 0.0;
-      UXCreateLabel("LBL_HMM_V", DoubleToString(hmm, 2), start_x + card_w - 15, cur_y, ANCHOR_RIGHT_UPPER, 8, (hmm>0.7?UX_RED():UX_TEXT()));
-
-      cur_y += 18;
       UXCreateLabel("LBL_NEWS_L", "Next News In:", start_x + 15, cur_y, ANCHOR_LEFT_UPPER, 8, UX_TEXT());
       string news_txt = (g_minutes_to_next_news >= 999) ? "N/A" : StringFormat("%dm (%s)", g_minutes_to_next_news, g_next_news_name);
       UXCreateLabel("LBL_NEWS_V", news_txt, start_x + card_w - 15, cur_y, ANCHOR_RIGHT_UPPER, 8, (g_minutes_to_next_news <= 30 ? UX_ORANGE() : UX_TEXT()));

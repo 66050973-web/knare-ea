@@ -52,7 +52,6 @@
 #include <KNARES/MarketDepth.mqh>      // ตัววิเคราะห์ข้อมูลปริมาณคำสั่งซื้อขาย (DOM)
 #include <KNARES/StatArbEngine.mqh>    // กลยุทธ์ Statistical Arbitrage
 #include <KNARES/AlgoExecution.mqh>    // ระบบการส่งคำสั่งแบบอัลกอริทึม (เช่น Iceberg)
-#include <KNARES/RegimeForecaster.mqh> // ตัวพยากรณ์สภาวะตลาดในอนาคต
 #include <KNARES/MathLib.mqh>          // ไลบรารีฟังก์ชันคณิตศาสตร์
 #include <KNARES/SMCContext.mqh>       // ตัววิเคราะห์โครงสร้างตลาดตามหลัก SMC
 #include <KNARES/SMCFilter.mqh>        // ตัวกรองสัญญาณด้วยหลักการ SMC
@@ -65,15 +64,15 @@
 //+------------------------------------------------------------------+
 void OnTickImpl();
 void OnTimerImpl();
-ulong g_prof_us[12];
-string g_prof_names[12] = {"Features","SMCContext","DOM","Regime","ManagePos1","StatArb","HMM","ManagePos2","Pipeline","OnTickTotal","CycleTotal","OnTimerTotal"};
+ulong g_prof_us[11];
+string g_prof_names[11] = {"Features","SMCContext","DOM","Regime","ManagePos1","StatArb","ManagePos2","Pipeline","OnTickTotal","CycleTotal","OnTimerTotal"};
 
 void RunTradingCycleImpl(string symbol);
 void RunTradingCycle(string symbol)
 {
    ulong __ct = GetMicrosecondCount();
    RunTradingCycleImpl(symbol);
-   g_prof_us[10] += GetMicrosecondCount() - __ct;
+   g_prof_us[9] += GetMicrosecondCount() - __ct;
 }
 void RunTradingCycleImpl(string symbol)
 {
@@ -329,10 +328,6 @@ void RunTradingCycleImpl(string symbol)
    __pt = GetMicrosecondCount();
    RunStatArbApexCycle(symbol, is_new_bar, snapshot);
    g_prof_us[5] += GetMicrosecondCount() - __pt;
-   __pt = GetMicrosecondCount();
-   bool __hmm_ok = EvaluateHMMApexRisk(symbol, snapshot);
-   g_prof_us[6] += GetMicrosecondCount() - __pt;
-   if(!__hmm_ok) return; // หยุดถ้าระบบ Apex บอกว่าเสี่ยงสูง
 
    // 3. วิเคราะห์สภาวะตลาด (Regime) เชิงลึกเมื่อเริ่มแท่งใหม่
    if(is_new_bar && EnableRegimeDiagnostics)
@@ -348,7 +343,7 @@ void RunTradingCycleImpl(string symbol)
    // 4. จัดการออเดอร์เก่า (เรียกซ้ำเผื่อมีความเปลี่ยนแปลงหลังอัปเดตสภาวะตลาด)
    __pt = GetMicrosecondCount();
    ManagePositions(snapshot, regime);
-   g_prof_us[7] += GetMicrosecondCount() - __pt;
+   g_prof_us[6] += GetMicrosecondCount() - __pt;
 
    // 5. ตรวจสอบ News Filter และ Kill Switch
    // เช็คว่ามีข่าวแรงหรือไม่ และเช็ค Drawdown ของพอร์ต
@@ -410,7 +405,7 @@ void RunTradingCycleImpl(string symbol)
    SignalPack final_signal;
    __pt = GetMicrosecondCount();
    bool __pipe_ok = ExecutePipeline(symbol, snapshot, regime, ctx, final_signal);
-   g_prof_us[8] += GetMicrosecondCount() - __pt;
+   g_prof_us[7] += GetMicrosecondCount() - __pt;
    if(!__pipe_ok) return;
 
    // --- 9. ตัวกรองการเปิดออเดอร์ (Execution Gate) ---
@@ -634,8 +629,6 @@ int OnInit()
    MetaModelInit();                               // โหลดโมเดล ML (Meta-label) เฉพาะเมื่อ MLMode ไม่ใช่ Off
    if(!NewsFilterInit()) return INIT_FAILED;      // เริ่มต้นระบบกรองข่าว
    
-   // โหลดแบบจำลองพยากรณ์สภาวะตลาดขั้นสูง (Apex HMM)
-   LoadApexHMM();
 
    MarketDepthInit(_Symbol); // เริ่มอ่าน Depth of Market (Order Book)
    if(!ExecutionInit()) return INIT_FAILED; // เริ่มต้นระบบส่งคำสั่งเทรด
@@ -703,7 +696,7 @@ void OnDeinit(const int reason)
    {
       {
          string ps = "PROFILE(ms total):";
-         for(int pi = 0; pi < 12; pi++) ps += StringFormat(" %s=%.0f", g_prof_names[pi], g_prof_us[pi] / 1000.0);
+         for(int pi = 0; pi < 11; pi++) ps += StringFormat(" %s=%.0f", g_prof_names[pi], g_prof_us[pi] / 1000.0);
          LogInfo(ps);
       }
       LogLotAwareSummary();
@@ -756,7 +749,7 @@ void OnTick()
 {
    ulong __ot = GetMicrosecondCount();
    OnTickImpl();
-   g_prof_us[9] += GetMicrosecondCount() - __ot;
+   g_prof_us[8] += GetMicrosecondCount() - __ot;
 }
 void OnTickImpl()
 {
@@ -806,7 +799,7 @@ void OnTimer()
 {
    ulong __tt = GetMicrosecondCount();
    OnTimerImpl();
-   g_prof_us[11] += GetMicrosecondCount() - __tt;
+   g_prof_us[10] += GetMicrosecondCount() - __tt;
 }
 void OnTimerImpl()
 {

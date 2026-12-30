@@ -109,7 +109,6 @@ input bool   EnableDecisionTrace = true;                    // บันทึ�
 bool   EnablePerformanceMaxSafe = true;                      // เน้นประสิทธิภาพควบคู่ความปลอดภัยสูงสุด (Stability Mode)
 double G_DOM_VETO_THRESHOLD = 0.6;                           // เกณฑ์การยกเลิกสัญญาณจากข้อมูล DOM Imbalance
 int    G_ICEBERG_SLICES     = 10;                            // จำนวนไม้ที่จะแบ่งส่งในระบบพรางตัว (Iceberg Algorithm)
-double G_HMM_RISK_TOLERANCE  = 0.75;                         // ขีดจำกัดความเสี่ยงจากการพยากรณ์ด้วย Hidden Markov Model
 string G_STATARB_PAIR_B     = "GBPUSD";                      // คู่เงินรองสำหรับการทำสถิติอาบิทราจ (Stat-Arb)
 double G_STATARB_Z_ENTRY    = 2.2;                           // ค่า Z-score ของส่วนต่างราคาที่เริ่มทำการ Arbitrage
 
@@ -131,7 +130,6 @@ bool   EnableSilentThrottling = true;                        // ลดการ�
 bool   ModifyOncePerBar      = true;                         // จำกัดการแก้ไขออเดอร์ได้เพียง 1 ครั้งต่อแท่งเทียน
 double SpreadMedianMultiple  = 1.2;                          // กรองสัญญาณโดยใช้ค่ากลางของ Spread ย้อนหลัง
 double ScoreFloorEpsilon      = 0.005;                       // ค่าเผื่อความคลาดเคลื่อนสำหรับการเปรียบเทียบคะแนน
-double HMMShiftRiskBlockThreshold = 0.80;                    // บล็อกการเทรดหาก HMM แจ้งว่าความเสี่ยงสภาวะตลาดเปลี่ยนสูงเกินไป
 input ENUM_ML_MODE MLMode       = ML_MODE_OFF;               // โหมด ML: Off = SMC + กฎล้วน, Gate = กรองไม้ที่ P(win) ต่ำ, Size = ปรับลอตตาม P(win) (แทน EnableMetaGate เดิม)
 input double MetaMinProb        = 0.45;                      // เกณฑ์ P(win) ขั้นต่ำที่โมเดล ML ต้องให้ถึงจึงจะเปิดออเดอร์
 input int    MetaBlockCooldownMin = 30;                      // หลังโมเดล ML บล็อกสัญญาณ ให้ข้ามการเข้าเทรดต่ออีกกี่นาที (กันการรอจนผ่านเกณฑ์ที่ราคาขยับไปแล้ว)
@@ -139,7 +137,6 @@ input double MLSizeSlope        = 0.25;                      // โหมด Siz
 input double MLSizeBand         = 0.50;                      // โหมด Size: ตัวคูณลอตอยู่ในช่วง 1 ± ค่านี้ (ต้อง < 1)
 input bool   EnableSampleExport = false;                     // บันทึกข้อมูลฝึกโมเดล (ฟีเจอร์ตอนเข้า + ผลตอนออก) ลง Common\Files\KNARES_Research
 input string SampleExportTag    = "run";                     // ชื่อชุดข้อมูล ใช้ต่อท้ายชื่อไฟล์ (Strategy Tester จะล้างไฟล์ชุดเดิมทุกครั้งที่เริ่มรัน)
-input bool UseHMMFilter       = false;                      // เปิดตัวกรอง HMM (ต้องมีไฟล์ KNARES_HMM_*_<TF>.csv จาก scripts/train_hmm.py ไม่เช่นนั้นจะไม่กรอง)
 bool   TrendRequireBothHTF   = false;                        // บังคับว่าต้องเทรนด์ตรงกันทั้ง H1 และ H4 (ถ้าเป็นเท็จ จะใช้แค่ H1)
 bool   TrendUseH1OnlyRelaxed = true;                         // ใช้เพียง H1 ในการกรองเทรนด์เพื่อให้มีโอกาสเทรดมากขึ้น
 double TrendH4MismatchPenalty = 0.04;                        // ค่าปรับที่หักออกหากเทรนด์ H4 ขัดแย้งกับสัญญาณ

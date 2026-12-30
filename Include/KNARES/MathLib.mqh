@@ -80,22 +80,6 @@ double CalculateHalfLife(const double &spread_data[])
 }
 
 /**
- * คำนวณความน่าจะเป็นตามการกระจายตัวแบบปกติ (Gaussian Probability Density Function)
- * ใช้ในระบบ HMM เพื่อคำนวณหาความเป็นไปได้ที่ข้อมูลจะอยู่ในสภาวะต่างๆ
- * @param x ค่าข้อมูลที่ต้องการตรวจสอบ
- * @param mean ค่าเฉลี่ยของข้อมูล
- * @param var ค่าความแปรปรวน (Variance)
- * @return ค่าความหนาแน่นของความน่าจะเป็น (Probability Density)
- */
-double GaussianPDF(double x, double mean, double var)
-{
-   if(var <= 0) var = 1e-9; // ป้องกันการหารด้วยศูนย์
-   // สูตร Gaussian PDF: (1 / sqrt(2 * PI * var)) * exp(-(x - mean)^2 / (2 * var))
-   double exponent = MathExp(-MathPow(x - mean, 2) / (2.0 * var));
-   return (1.0 / MathSqrt(2.0 * M_PI * var)) * exponent;
-}
-
-/**
  * คำนวณสถิติพื้นฐาน (ค่าเฉลี่ยและส่วนเบี่ยงเบนมาตรฐาน) จากอาร์เรย์ข้อมูล
  * @param data อาร์เรย์ข้อมูล
  * @param mean ตัวแปรรับค่าเฉลี่ย

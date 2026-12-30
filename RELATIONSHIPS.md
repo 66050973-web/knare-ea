@@ -41,7 +41,6 @@
     *   *ความสัมพันธ์:* ส่งผลลัพธ์ให้ Pipeline เลือกกลยุทธ์ที่เหมาะสม
 *   **`SMCContext.mqh`**: **(The Structuralist)** วิเคราะห์ BOS, CHoCH และ Premium/Discount
     *   *ความสัมพันธ์:* ให้คะแนน `quality` เพื่อใช้เป็นตัวคูณเพิ่มน้ำหนักสัญญาณใน Pipeline
-*   **`RegimeForecaster.mqh`**: ใช้โมเดลทางสถิติ (HMM) พยากรณ์สภาวะตลาดล่วงหน้า
 
 ### ชั้นที่ 4: Strategy Layer (กลยุทธ์/เครื่องยนต์)
 *   **`SignalTrend.mqh`**: กลยุทธ์ตามแนวโน้ม (Trend Following)
