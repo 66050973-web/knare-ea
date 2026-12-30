@@ -1,0 +1,32 @@
+{
+ "U1": {
+  "single": {
+   "model": "LR_C0.05",
+   "source": "M15"
+  },
+  "selected_by_rule": "LR_C0.05@M15",
+  "ens": [
+   "LR_C0.05@M15",
+   "LGBM_250x8@M5+M15"
+  ],
+  "k": 0.25,
+  "d": 0.5,
+  "gate_threshold": 0.45,
+  "walkforward_positive": false
+ },
+ "U2": {
+  "single": {
+   "model": "LR_C0.005",
+   "source": "M5"
+  },
+  "selected_by_rule": "LR_C0.005@M5",
+  "ens": [
+   "LR_C0.005@M5",
+   "LGBM_100x4@M5"
+  ],
+  "k": 0.5,
+  "d": 0.75,
+  "gate_threshold": 0.45,
+  "walkforward_positive": true
+ }
+}
