@@ -70,5 +70,6 @@ Python 3.11.3, scikit-learn 1.6.1, numpy 2.4.4, pandas 2.3.3, torch 2.11.0 (ใ�
 | `scripts/smc_ml_eval.py oos` | OOS ครั้งเดียว → `ml_data/eval/oos_results.json` (มีไฟล์แล้วจะไม่ยอมรัน) |
 | `scripts/size_mode_wf.py` | ส่วนเสริม: โหมด Size ด้วยโมเดลที่ฝังใน EA (ก่อน 2024-09-18 เท่านั้น) |
 | `scripts/check_onnx_models.py` | ตรวจ ONNX เทียบ scikit-learn และตรวจ `KNARES_Model.onnx` ว่าเคยฝึกหรือไม่ |
+| `scripts/smc_ml_integration.py` | ML เรียนจากสัญญาณก่อนผ่าน SMC (`docs/SMC_ML_INTEGRATION_TH.md`) |
 | `scripts/model_input_compare.py` | เทียบชนิดโมเดล × ชุด input บนไม้ชุดเดียวกัน (ก่อน 2024-09-18 เท่านั้น, สำรวจ) |
 | `scripts/test_mql_sizing.py` | เทียบสูตรปรับลอตใน `MetaModel.mqh` กับ Python ผ่าน g++ (ไม่ใช่การ compile MQL5) |
